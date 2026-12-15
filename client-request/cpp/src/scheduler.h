@@ -45,6 +45,7 @@ class Scheduler {
   absl::StatusOr<std::vector<SeedPeer>> ListSeedPeers();
 
  private:
+  std::string target_;
   std::unique_ptr<scheduler::v2::Scheduler::Stub> stub_;
   std::chrono::milliseconds request_timeout_;
 };

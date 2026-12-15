@@ -37,7 +37,7 @@ namespace dragonfly::client_request::internal::testing {
 class FakeSeedPeer final : public dfdaemon::v2::DfdaemonUpload::Service {
  public:
   explicit FakeSeedPeer(std::string name, bool serving = true)
-      : name_(std::move(name)), health_(serving) {
+      : name_(std::move(name)), health_(this, serving) {
     grpc::ServerBuilder builder;
     builder.AddListeningPort("127.0.0.1:0", grpc::InsecureServerCredentials(),
                              &port_);
@@ -85,6 +85,7 @@ class FakeSeedPeer final : public dfdaemon::v2::DfdaemonUpload::Service {
     return delete_image_request_;
   }
 
+  std::function<grpc::Status()> health_check;
   std::function<grpc::Status()> download_task = [] { return grpc::Status::OK; };
   std::function<grpc::Status(const dfdaemon::v2::StatLocalTaskRequest&,
                              dfdaemon::v2::StatLocalTaskResponse*)>
@@ -96,6 +97,7 @@ class FakeSeedPeer final : public dfdaemon::v2::DfdaemonUpload::Service {
   std::function<grpc::Status(dfdaemon::v2::DeleteImageResponse*)> delete_image =
       [](dfdaemon::v2::DeleteImageResponse*) { return grpc::Status::OK; };
 
+  std::atomic<int> health_check_calls{0};
   std::atomic<int> download_task_calls{0};
   std::atomic<int> stat_local_task_calls{0};
   std::atomic<int> delete_task_calls{0};
@@ -104,11 +106,18 @@ class FakeSeedPeer final : public dfdaemon::v2::DfdaemonUpload::Service {
  private:
   class Health final : public grpc::health::v1::Health::Service {
    public:
-    explicit Health(bool serving) : serving_(serving) {}
+    Health(FakeSeedPeer* peer, bool serving) : peer_(peer), serving_(serving) {}
 
     grpc::Status Check(
         grpc::ServerContext*, const grpc::health::v1::HealthCheckRequest*,
         grpc::health::v1::HealthCheckResponse* response) override {
+      ++peer_->health_check_calls;
+      if (peer_->health_check) {
+        if (grpc::Status status = peer_->health_check(); !status.ok()) {
+          return status;
+        }
+      }
+
       response->set_status(
           serving_ ? grpc::health::v1::HealthCheckResponse::SERVING
                    : grpc::health::v1::HealthCheckResponse::NOT_SERVING);
@@ -116,6 +125,7 @@ class FakeSeedPeer final : public dfdaemon::v2::DfdaemonUpload::Service {
     }
 
    private:
+    FakeSeedPeer* peer_;
     bool serving_;
   };
 

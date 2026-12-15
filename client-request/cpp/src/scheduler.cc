@@ -38,16 +38,32 @@ constexpr std::uint32_t kSeedPeerType = 1;
 // The health check timeout for seed peers.
 constexpr std::chrono::seconds kHealthCheckTimeout(3);
 
+// The maximum attempts for a discovery RPC on transient UNAVAILABLE.
+constexpr int kMaxConnectAttempts = 3;
+
 // Reports whether the seed peer at the address is serving.
 bool IsHealthy(const std::string& address) {
-  grpc::ClientContext context;
-  SetTimeout(&context, kHealthCheckTimeout);
-  grpc::health::v1::HealthCheckResponse response;
-  return grpc::health::v1::Health::NewStub(NewChannel(address))
-             ->Check(&context, grpc::health::v1::HealthCheckRequest(),
-                     &response)
-             .ok() &&
-         response.status() == grpc::health::v1::HealthCheckResponse::SERVING;
+  const auto deadline = std::chrono::system_clock::now() + kHealthCheckTimeout;
+  for (int attempt = 0; attempt < kMaxConnectAttempts; ++attempt) {
+    grpc::ClientContext context;
+    context.set_deadline(deadline);
+    grpc::health::v1::HealthCheckResponse response;
+    const grpc::Status status =
+        grpc::health::v1::Health::NewStub(NewChannel(address))
+            ->Check(&context, grpc::health::v1::HealthCheckRequest(),
+                    &response);
+    if (status.ok()) {
+      return response.status() ==
+             grpc::health::v1::HealthCheckResponse::SERVING;
+    }
+
+    if (status.error_code() != grpc::StatusCode::UNAVAILABLE ||
+        std::chrono::system_clock::now() >= deadline) {
+      return false;
+    }
+  }
+
+  return false;
 }
 
 }  // namespace
@@ -71,17 +87,32 @@ absl::StatusOr<std::string> SchedulerTarget(const std::string& endpoint) {
 
 Scheduler::Scheduler(const std::string& target,
                      std::chrono::milliseconds request_timeout)
-    : stub_(scheduler::v2::Scheduler::NewStub(NewChannel(target))),
+    : target_(target),
+      stub_(scheduler::v2::Scheduler::NewStub(NewChannel(target))),
       request_timeout_(request_timeout) {}
 
 absl::StatusOr<std::vector<SeedPeer>> Scheduler::ListSeedPeers() {
-  grpc::ClientContext context;
-  SetTimeout(&context, request_timeout_);
   scheduler::v2::ListHostsRequest request;
   request.set_type(kSeedPeerType);
   scheduler::v2::ListHostsResponse response;
-  if (grpc::Status status = stub_->ListHosts(&context, request, &response);
-      !status.ok()) {
+  const auto deadline = std::chrono::system_clock::now() + request_timeout_;
+  grpc::Status status;
+  for (int attempt = 0; attempt < kMaxConnectAttempts; ++attempt) {
+    grpc::ClientContext context;
+    context.set_deadline(deadline);
+    response.Clear();
+    if (attempt == 0) {
+      status = stub_->ListHosts(&context, request, &response);
+    } else {
+      status = scheduler::v2::Scheduler::NewStub(NewChannel(target_))
+                   ->ListHosts(&context, request, &response);
+    }
+    if (status.ok() || status.error_code() != grpc::StatusCode::UNAVAILABLE ||
+        std::chrono::system_clock::now() >= deadline) {
+      break;
+    }
+  }
+  if (!status.ok()) {
     return FromGrpcStatus(status, "failed to list hosts");
   }
 
