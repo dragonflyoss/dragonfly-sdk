@@ -107,9 +107,45 @@ TEST(SchedulerTest, ListSeedPeersKeepsTheCodeOfAFailure) {
   Scheduler scheduler(fake_scheduler.target(), std::chrono::seconds(5));
   EXPECT_EQ(scheduler.ListSeedPeers().status().code(),
             absl::StatusCode::kPermissionDenied);
+  EXPECT_EQ(fake_scheduler.list_hosts_calls, 1);
 
   Scheduler unreachable("127.0.0.1:1", std::chrono::milliseconds(500));
   EXPECT_FALSE(unreachable.ListSeedPeers().ok());
+}
+
+TEST(SchedulerTest, ListSeedPeersRetriesTransientUnavailable) {
+  FakeSeedPeer flaky("seed-peer-1");
+  flaky.health_check = [&flaky] {
+    if (flaky.health_check_calls == 1) {
+      return grpc::Status(grpc::StatusCode::UNAVAILABLE, "transient");
+    }
+
+    return grpc::Status::OK;
+  };
+
+  FakeSeedPeer unimplemented("seed-peer-2");
+  unimplemented.health_check = [] {
+    return grpc::Status(grpc::StatusCode::UNIMPLEMENTED, "unsupported");
+  };
+
+  FakeScheduler fake_scheduler({flaky.host(), unimplemented.host()});
+  fake_scheduler.list_hosts = [&fake_scheduler] {
+    if (fake_scheduler.list_hosts_calls == 1) {
+      return grpc::Status(grpc::StatusCode::UNAVAILABLE, "transient");
+    }
+
+    return grpc::Status::OK;
+  };
+
+  Scheduler scheduler(fake_scheduler.target(), std::chrono::seconds(5));
+  auto seed_peers = scheduler.ListSeedPeers();
+  ASSERT_TRUE(seed_peers.ok()) << seed_peers.status();
+  ASSERT_THAT(*seed_peers, SizeIs(2));
+  EXPECT_EQ(fake_scheduler.list_hosts_calls, 2);
+  EXPECT_TRUE((*seed_peers)[0].healthy);
+  EXPECT_EQ(flaky.health_check_calls, 2);
+  EXPECT_FALSE((*seed_peers)[1].healthy);
+  EXPECT_EQ(unimplemented.health_check_calls, 1);
 }
 
 TEST(SchedulerTest, SchedulerClientListsTheSeedPeers) {
