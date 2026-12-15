@@ -38,10 +38,7 @@ constexpr std::uint32_t kSeedPeerType = 1;
 // The health check timeout for seed peers.
 constexpr std::chrono::seconds kHealthCheckTimeout(3);
 
-// Maximum attempts for read-only gRPC discovery calls on transient UNAVAILABLE.
-// gRPC 1.51 (shipped by Ubuntu 24.04/26.04) can clobber errno between
-// connect(2) and checking EINPROGRESS (fixed upstream in grpc/grpc#35064),
-// failing a healthy non-blocking connect immediately with UNAVAILABLE.
+// The maximum attempts for a discovery RPC on transient UNAVAILABLE.
 constexpr int kMaxConnectAttempts = 3;
 
 // Reports whether the seed peer at the address is serving.
