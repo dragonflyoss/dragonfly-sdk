@@ -1,0 +1,923 @@
+/*
+ *     Copyright 2022 The Dragonfly Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+syntax = "proto3";
+
+package dfdaemon.v2;
+
+import "common.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// DownloadTaskRequest represents request of DownloadTask.
+message DownloadTaskRequest {
+  // Download information.
+  common.v2.Download download = 1;
+}
+
+// DownloadTaskStartedResponse represents task download started response of DownloadTaskResponse.
+message DownloadTaskStartedResponse {
+  // Task content length.
+  uint64 content_length = 1;
+
+  // Range is url range of request. If protocol is http, range
+  // is parsed from http header. If other protocol, range comes
+  // from download range field.
+  optional common.v2.Range range = 2;
+
+  // Task response headers.
+  map<string, string> response_header = 3;
+
+  // Need to download pieces.
+  repeated common.v2.Piece pieces = 4;
+
+  // is_finished indicates whether the download task is finished.
+  bool is_finished = 5;
+}
+
+// DownloadPieceFinishedResponse represents piece download finished response of DownloadTaskResponse.
+message DownloadPieceFinishedResponse {
+  // Finished piece of task.
+  common.v2.Piece piece = 1;
+}
+
+// DownloadTaskResponse represents response of DownloadTask.
+message DownloadTaskResponse {
+  // Host id.
+  string host_id = 1;
+  // Task id.
+  string task_id = 2;
+  // Peer id.
+  string peer_id = 3;
+
+  oneof response {
+    DownloadTaskStartedResponse download_task_started_response = 4;
+    DownloadPieceFinishedResponse download_piece_finished_response = 5;
+  }
+}
+
+// SyncPiecesRequest represents request of SyncPieces.
+message SyncPiecesRequest {
+  // Host id.
+  string host_id = 1;
+  // Task id.
+  string task_id = 2;
+  // Interested piece numbers.
+  repeated uint32 interested_piece_numbers = 3;
+}
+
+// SyncPiecesResponse represents response of SyncPieces.
+message SyncPiecesResponse {
+  // Exist piece number.
+  uint32 number = 1;
+  // Piece offset.
+  uint64 offset = 2;
+  // Piece length.
+  uint64 length = 3;
+  // IP is used to indicate the IP address of the peer. If protocol is rdma,
+  // the IP is used to exchange the queue pair endpoint of IBVerbs.
+  string ip = 4;
+  // TCP port is used to indicate the tcp server port of the peer.
+  optional int32 tcp_port = 5;
+  // QUIC port is used to indicate the quic server port of the peer.
+  optional int32 quic_port = 6;
+}
+
+// StatTaskRequest represents request of StatTask.
+message StatTaskRequest {
+  // Task id.
+  string task_id = 1;
+  // Remote IP represents the IP address of the client initiating the stat request.
+  optional string remote_ip = 2;
+
+  reserved 3;
+  reserved "local_only";
+}
+
+// StatLocalTaskRequest represents request of StatLocalTask.
+message StatLocalTaskRequest {
+  // Task id.
+  string task_id = 1;
+  // Remote IP represents the IP address of the client initiating the stat request.
+  optional string remote_ip = 2;
+}
+
+// StatLocalTaskResponse represents response of StatLocalTask.
+message StatLocalTaskResponse {
+  // Task id.
+  string task_id = 1;
+  // Task piece length.
+  optional uint64 piece_length = 2;
+  // Task content length.
+  optional uint64 content_length = 3;
+  // Task response headers.
+  map<string, string> response_header = 4;
+  // Uploading count is the count of the task being uploaded by other peers.
+  uint64 uploading_count = 5;
+  // Uploaded count is the count of the task has been uploaded by other peers.
+  uint64 uploaded_count = 6;
+  // Task create time.
+  google.protobuf.Timestamp created_at = 7;
+  // Task update time.
+  google.protobuf.Timestamp updated_at = 8;
+  // Task prefetch time.
+  optional google.protobuf.Timestamp prefetched_at = 9;
+  // Task fail time.
+  optional google.protobuf.Timestamp failed_at = 10;
+  // Task finish time.
+  optional google.protobuf.Timestamp finished_at = 11;
+}
+
+// ListLocalTasksRequest represents request of ListLocalTasks.
+message ListLocalTasksRequest {
+  // Remote IP represents the IP address of the client initiating the list request.
+  optional string remote_ip = 1;
+}
+
+// ListLocalTasksResponse represents response of ListLocalTasks.
+message ListLocalTasksResponse {
+  // Task ids of the local tasks.
+  repeated StatLocalTaskResponse tasks = 1;
+}
+
+// ListTaskEntriesRequest represents request of ListTaskEntries.
+message ListTaskEntriesRequest {
+  // Task id.
+  string task_id = 1;
+  // URL to be listed the entries.
+  string url = 2;
+  // HTTP header to be sent with the request.
+  map<string, string> request_header = 3;
+  // List timeout.
+  optional google.protobuf.Duration timeout = 4;
+  // certificate_chain is the client certs with DER format for the backend client to list the entries.
+  repeated bytes certificate_chain = 5;
+  // Object storage protocol information.
+  optional common.v2.ObjectStorage object_storage = 6;
+  // HDFS protocol information.
+  optional common.v2.HDFS hdfs = 7;
+  // Remote IP represents the IP address of the client initiating the list request.
+  optional string remote_ip = 8;
+  // HuggingFace protocol information.
+  optional common.v2.HuggingFace hugging_face = 9;
+  // ModelScope protocol information.
+  optional common.v2.ModelScope model_scope = 10;
+  // OpenCSG protocol information.
+  optional common.v2.OpenCSG open_csg = 11;
+}
+
+// ListTaskEntriesResponse represents response of ListTaskEntries.
+message ListTaskEntriesResponse {
+  // Content length is the content length of the response
+  uint64 content_length = 1;
+  // HTTP header to be sent with the request.
+  map<string, string> response_header = 2;
+  // Backend HTTP status code.
+  optional int32 status_code = 3;
+  /// Entries is the information of the entries in the directory.
+  repeated Entry entries = 4;
+}
+
+// Entry represents an entry in a directory.
+message Entry {
+  // URL of the entry.
+  string url = 1;
+  // Size of the entry.
+  uint64 content_length = 2;
+  // Is directory or not.
+  bool is_dir = 3;
+}
+
+// DeleteTaskRequest represents request of DeleteTask.
+message DeleteTaskRequest {
+  // Task id.
+  string task_id = 1;
+  // Remote IP represents the IP address of the client initiating the delete request.
+  optional string remote_ip = 2;
+}
+
+// DeleteLocalTaskRequest represents request of DeleteLocalTask.
+message DeleteLocalTaskRequest {
+  // Task id.
+  string task_id = 1;
+  // Remote IP represents the IP address of the client initiating the delete request.
+  optional string remote_ip = 2;
+}
+
+// DeleteImageRequest represents request of DeleteImage.
+message DeleteImageRequest {
+  // URL is the image manifest url for deleting, the same as the url of
+  // PreheatImageRequest.
+  string url = 1;
+  // Platform is the platform for deleting, such as linux/amd64, linux/arm64, etc. If it is
+  // not specified, all the platforms of the image are deleted.
+  optional string platform = 2;
+  // Remote IP represents the IP address of the client initiating the delete request.
+  optional string remote_ip = 3;
+}
+
+// DeleteImageResponse represents response of DeleteImage.
+message DeleteImageResponse {
+  // Deleted task ids, which are not referenced by other images in the peer.
+  repeated string deleted_task_ids = 1;
+  // Retained task ids, which are still referenced by other images or still downloading
+  // in the peer.
+  repeated string retained_task_ids = 2;
+}
+
+// DownloadCacheTaskRequest represents request of DownloadCacheTask.
+message DownloadCacheTaskRequest {
+  // Download url.
+  string url = 1;
+  // Digest of the task digest, for example :xxx or sha256:yyy.
+  optional string digest = 2;
+  // Range is url range of request. If protocol is http, range
+  // will set in request header. If protocol is others, range
+  // will set in range field.
+  optional common.v2.Range range = 3;
+  // Task type.
+  common.v2.TaskType type = 4;
+  // URL tag identifies different task for same url.
+  optional string tag = 5;
+  // Application of task.
+  optional string application = 6;
+  // Peer priority.
+  common.v2.Priority priority = 7;
+  // Filtered query params to generate the task id.
+  // When filter is ["Signature", "Expires", "ns"], for example:
+  // http://example.com/xyz?Expires=e1&Signature=s1&ns=docker.io and http://example.com/xyz?Expires=e2&Signature=s2&ns=docker.io
+  // will generate the same task id.
+  // Default value includes the filtered query params of s3, gcs, oss, obs, cos.
+  repeated string filtered_query_params = 8;
+  // Task request headers.
+  map<string, string> request_header = 9;
+  // Task piece length.
+  optional uint64 piece_length = 10;
+  // File path to be downloaded. If output_path is set, the downloaded file will be saved to the specified path.
+  // Dfdaemon will try to create hard link to the output path before starting the download. If hard link creation fails,
+  // it will copy the file to the output path after the download is completed.
+  // For more details refer to https://github.com/dragonflyoss/design/blob/main/systems-analysis/file-download-workflow-with-hard-link/README.md.
+  optional string output_path = 11;
+  // Download timeout.
+  optional google.protobuf.Duration timeout = 12;
+  // Dfdaemon cannot download the task from the source if disable_back_to_source is true.
+  bool disable_back_to_source = 13;
+  // Scheduler needs to schedule the task downloads from the source if need_back_to_source is true.
+  bool need_back_to_source = 14;
+  // certificate_chain is the client certs with DER format for the backend client to download back-to-source.
+  repeated bytes certificate_chain = 15;
+  // Prefetch pre-downloads all pieces of the task when the download task request is a range request.
+  bool prefetch = 16;
+  // Object storage protocol information.
+  optional common.v2.ObjectStorage object_storage = 17;
+  // HDFS protocol information.
+  optional common.v2.HDFS hdfs = 18;
+  // is_prefetch is the flag to indicate whether the request is a prefetch request.
+  bool is_prefetch = 19;
+  // need_piece_content is the flag to indicate whether the response needs to return piece content.
+  bool need_piece_content = 20;
+  // content_for_calculating_task_id is the content used to calculate the task id.
+  // If content_for_calculating_task_id is set, use its value to calculate the task ID.
+  // Otherwise, calculate the task ID based on url, piece_length, tag, application, and filtered_query_params.
+  optional string content_for_calculating_task_id = 21;
+  // remote_ip represents the IP address of the client initiating the download request.
+  // For proxy requests, it is set to the IP address of the request source.
+  // For dfget requests, it is set to the IP address of the dfget.
+  optional string remote_ip = 22;
+  // Overwrite indicates whether to overwrite the existing file at output path.
+  bool overwrite = 23;
+}
+
+// DownloadCacheTaskStartedResponse represents cache task download started response of DownloadCacheTaskResponse.
+message DownloadCacheTaskStartedResponse {
+  // Task content length.
+  uint64 content_length = 1;
+
+  // Range is url range of request. If protocol is http, range
+  // is parsed from http header. If other protocol, range comes
+  // from download range field.
+  optional common.v2.Range range = 2;
+
+  // Task response headers.
+  map<string, string> response_header = 3;
+
+  // Need to download pieces.
+  repeated common.v2.Piece pieces = 4;
+
+  // is_finished indicates whether the download task is finished.
+  bool is_finished = 5;
+}
+
+// DownloadCacheTaskResponse represents response of DownloadCacheTask.
+message DownloadCacheTaskResponse {
+  // Host id.
+  string host_id = 1;
+  // Task id.
+  string task_id = 2;
+  // Peer id.
+  string peer_id = 3;
+
+  oneof response {
+    DownloadCacheTaskStartedResponse download_cache_task_started_response = 4;
+    DownloadPieceFinishedResponse download_piece_finished_response = 5;
+  }
+}
+
+// SyncCachePiecesRequest represents request of SyncCachePieces.
+message SyncCachePiecesRequest {
+  // Host id.
+  string host_id = 1;
+  // Task id.
+  string task_id = 2;
+  // Interested piece numbers.
+  repeated uint32 interested_cache_piece_numbers = 3;
+}
+
+// SyncCachePiecesResponse represents response of SyncCachePieces.
+message SyncCachePiecesResponse {
+  // Exist piece number.
+  uint32 number = 1;
+  // Piece offset.
+  uint64 offset = 2;
+  // Piece length.
+  uint64 length = 3;
+}
+
+// DownloadCachePieceRequest represents request of DownloadCachePiece.
+message DownloadCachePieceRequest {
+  // Host id.
+  string host_id = 1;
+  // Task id.
+  string task_id = 2;
+  // Piece number.
+  uint32 piece_number = 3;
+}
+
+// DownloadCachePieceResponse represents response of DownloadCachePieces.
+message DownloadCachePieceResponse {
+  // Piece information.
+  common.v2.Piece piece = 1;
+  // Piece metadata digest, it is used to verify the integrity of the piece metadata.
+  optional string digest = 2;
+}
+
+// StatCacheTaskRequest represents request of StatCacheTask.
+message StatCacheTaskRequest {
+  // Task id.
+  string task_id = 1;
+  // Remote IP represents the IP address of the client initiating the stat request.
+  optional string remote_ip = 2;
+}
+
+// DeleteCacheTaskRequest represents request of DeleteCacheTask.
+message DeleteCacheTaskRequest {
+  // Task id.
+  string task_id = 1;
+  // Remote IP represents the IP address of the client initiating the delete request.
+  optional string remote_ip = 2;
+}
+
+// DownloadPersistentTaskRequest represents request of DownloadPersistentTask.
+message DownloadPersistentTaskRequest {
+  // This is the url of the object storage protocal where the persistent task will be stored,
+  // for example: `s3://<bucket>/path`, `gcs://<bucket>/path`. The combination of url,
+  // object_storage.endpoint and object_storage.region must be unique, because
+  // the persistent task cannot be overwritten once it is uploaded.
+  string url = 1;
+  // Object storage protocol information.
+  common.v2.ObjectStorage object_storage = 2;
+  // Persistent represents whether the persistent task is persistent.
+  // If the persistent task is persistent, the persistent peer will
+  // not be deleted when dfdaemon runs garbage collection.
+  bool persistent = 3;
+  // File path to be exported. If output_path is set, the exported file will be saved to the specified path.
+  // Dfdaemon will try to create hard link to the output path before starting the export. If hard link creation fails,
+  // it will copy the file to the output path after the export is completed.
+  // For more details refer to https://github.com/dragonflyoss/design/blob/main/systems-analysis/file-download-workflow-with-hard-link/README.md.
+  optional string output_path = 4;
+  // Download timeout.
+  optional google.protobuf.Duration timeout = 5;
+  // need_piece_content is the flag to indicate whether the response needs to return piece content.
+  bool need_piece_content = 6;
+  // force_hard_link is the flag to indicate whether the exported file must be hard linked to the output path.
+  // For more details refer to https://github.com/dragonflyoss/design/blob/main/systems-analysis/file-download-workflow-with-hard-link/README.md.
+  bool force_hard_link = 7;
+  // Verifies task data integrity after download using a digest. Supports CRC32, SHA256, and SHA512 algorithms.
+  // Format: `<algorithm>:<hash>`, e.g., `crc32:xxx`, `sha256:yyy`, `sha512:zzz`.
+  // Returns an error if the computed digest mismatches the expected value.
+  //
+  // Performance
+  // Digest calculation increases processing time. Enable only when data integrity verification is critical.
+  optional string digest = 8;
+  // Remote IP represents the IP address of the client initiating the download request.
+  optional string remote_ip = 9;
+  // Overwrite indicates whether to overwrite the existing file at output path.
+  bool overwrite = 10;
+}
+
+// DownloadPersistentTaskStartedResponse represents task download started response of DownloadPersistentTaskResponse.
+message DownloadPersistentTaskStartedResponse {
+  // Task content length.
+  uint64 content_length = 1;
+}
+
+// DownloadPersistentTaskResponse represents response of DownloadPersistentTask.
+message DownloadPersistentTaskResponse {
+  // Host id.
+  string host_id = 1;
+  // Task id.
+  string task_id = 2;
+  // Peer id.
+  string peer_id = 3;
+
+  oneof response {
+    DownloadPersistentTaskStartedResponse download_persistent_task_started_response = 4;
+    DownloadPieceFinishedResponse download_piece_finished_response = 5;
+  }
+}
+
+// UploadPersistentTaskRequest represents request of UploadPersistentTask.
+message UploadPersistentTaskRequest {
+  // This is the url of the object storage protocal where the persistent task will be stored,
+  // for example: `s3://<bucket>/path`, `gcs://<bucket>/path`. The combination of url,
+  // object_storage.endpoint and object_storage.region must be unique, because
+  // the persistent task cannot be overwritten once it is uploaded.
+  string url = 1;
+  // Object storage protocol information.
+  common.v2.ObjectStorage object_storage = 2;
+  // Source file path of the persistent task.
+  string path = 3;
+  // Replica count of the persistent persistent task.
+  uint64 persistent_replica_count = 4;
+  // TTL of the persistent task.
+  google.protobuf.Duration ttl = 5;
+  // Download timeout.
+  optional google.protobuf.Duration timeout = 6;
+  // Remote IP represents the IP address of the client initiating the upload request.
+  optional string remote_ip = 7;
+}
+
+// UpdatePersistentTaskRequest represents request of UpdatePersistentTask.
+message UpdatePersistentTaskRequest {
+  // Task id.
+  string task_id = 1;
+  // Persistent represents whether the persistent peer is persistent.
+  // If the persistent peer is persistent, the persistent peer will
+  // not be deleted when dfdaemon runs garbage collection. It only be deleted
+  // when the task is deleted by the user.
+  bool persistent = 2;
+  // Remote IP represents the IP address of the client initiating the list request.
+  optional string remote_ip = 3;
+}
+
+// StatPersistentTaskRequest represents request of StatPersistentTask.
+message StatPersistentTaskRequest {
+  // Task id.
+  string task_id = 1;
+  // Remote IP represents the IP address of the client initiating the stat request.
+  optional string remote_ip = 2;
+}
+
+// StatLocalPersistentTaskRequest represents request of StatLocalPersistentTask.
+message StatLocalPersistentTaskRequest {
+  // Task id.
+  string task_id = 1;
+  // Remote IP represents the IP address of the client initiating the stat request.
+  optional string remote_ip = 2;
+}
+
+// StatLocalPersistentTaskResponse represents response of StatLocalPersistentTask.
+message StatLocalPersistentTaskResponse {
+  // Task id.
+  string task_id = 1;
+  // Persistent represents whether the persistent task is persistent.
+  // If the persistent task is persistent, the persistent peer will
+  // not be deleted when dfdamon runs garbage collection.
+  bool persistent = 2;
+  // TTL of the persistent task.
+  google.protobuf.Duration ttl = 3;
+  // Task piece length.
+  optional uint64 piece_length = 4;
+  // Task content length.
+  optional uint64 content_length = 5;
+  // Uploading count is the count of the persistent task being uploaded by other peers.
+  uint64 uploading_count = 6;
+  // Uploaded count is the count of the persistent task has been uploaded by other peers.
+  uint64 uploaded_count = 7;
+  // Task create time.
+  google.protobuf.Timestamp created_at = 8;
+  // Task update time.
+  google.protobuf.Timestamp updated_at = 9;
+  // Task fail time.
+  optional google.protobuf.Timestamp failed_at = 10;
+  // Task finish time.
+  optional google.protobuf.Timestamp finished_at = 11;
+}
+
+// ListLocalPersistentTasksRequest represents request of ListLocalPersistentTasks.
+message ListLocalPersistentTasksRequest {
+  // Remote IP represents the IP address of the client initiating the list request.
+  optional string remote_ip = 1;
+}
+
+// ListLocalPersistentTasksResponse represents response of ListLocalPersistentTasks.
+message ListLocalPersistentTasksResponse {
+  // Task ids of the local tasks.
+  repeated StatLocalPersistentTaskResponse tasks = 1;
+}
+
+// DeletePersistentTaskRequest represents request of DeletePersistentTask.
+message DeletePersistentTaskRequest {
+  // Task id.
+  string task_id = 1;
+  // Remote IP represents the IP address of the client initiating the delete request.
+  optional string remote_ip = 2;
+}
+
+// SyncPersistentPiecesRequest represents request of SyncPersistentPieces.
+message SyncPersistentPiecesRequest {
+  // Host id.
+  string host_id = 1;
+  // Task id.
+  string task_id = 2;
+  // Interested piece numbers.
+  repeated uint32 interested_piece_numbers = 3;
+}
+
+// SyncPersistentPiecesResponse represents response of SyncPersistentPieces.
+message SyncPersistentPiecesResponse {
+  // Exist piece number.
+  uint32 number = 1;
+  // Piece offset.
+  uint64 offset = 2;
+  // Piece length.
+  uint64 length = 3;
+  // IP is used to indicate the IP address of the peer. If protocol is rdma,
+  // the IP is used to exchange the queue pair endpoint of IBVerbs.
+  string ip = 4;
+  // TCP port is used to indicate the tcp server port of the peer.
+  optional int32 tcp_port = 5;
+  // QUIC port is used to indicate the quic server port of the peer.
+  optional int32 quic_port = 6;
+}
+
+// DownloadPersistentCacheTaskRequest represents request of DownloadPersistentCacheTask.
+message DownloadPersistentCacheTaskRequest {
+  // Task id.
+  string task_id = 1;
+  // Persistent represents whether the persistent cache task is persistent.
+  // If the persistent cache task is persistent, the persistent cache peer will
+  // not be deleted when dfdaemon runs garbage collection.
+  bool persistent = 2;
+  // Tag is used to distinguish different persistent cache tasks.
+  optional string tag = 3;
+  // Application of task.
+  optional string application = 4;
+  // File path to be exported. If output_path is set, the exported file will be saved to the specified path.
+  // Dfdaemon will try to create hard link to the output path before starting the export. If hard link creation fails,
+  // it will copy the file to the output path after the export is completed.
+  // For more details refer to https://github.com/dragonflyoss/design/blob/main/systems-analysis/file-download-workflow-with-hard-link/README.md.
+  optional string output_path = 5;
+  // Download timeout.
+  optional google.protobuf.Duration timeout = 6;
+  // need_piece_content is the flag to indicate whether the response needs to return piece content.
+  bool need_piece_content = 7;
+  // force_hard_link is the flag to indicate whether the exported file must be hard linked to the output path.
+  // For more details refer to https://github.com/dragonflyoss/design/blob/main/systems-analysis/file-download-workflow-with-hard-link/README.md.
+  bool force_hard_link = 8;
+  // Verifies task data integrity after download using a digest. Supports CRC32, SHA256, and SHA512 algorithms.
+  // Format: `<algorithm>:<hash>`, e.g., `crc32:xxx`, `sha256:yyy`, `sha512:zzz`.
+  // Returns an error if the computed digest mismatches the expected value.
+  //
+  // Performance
+  // Digest calculation increases processing time. Enable only when data integrity verification is critical.
+  optional string digest = 9;
+  // Remote IP represents the IP address of the client initiating the download request.
+  optional string remote_ip = 10;
+  // Overwrite indicates whether to overwrite the existing file at output path.
+  bool overwrite = 11;
+}
+
+// DownloadPersistentCacheTaskStartedResponse represents task download started response of DownloadPersistentCacheTaskResponse.
+message DownloadPersistentCacheTaskStartedResponse {
+  // Task content length.
+  uint64 content_length = 1;
+}
+
+// DownloadPersistentCacheTaskResponse represents response of DownloadPersistentCacheTask.
+message DownloadPersistentCacheTaskResponse {
+  // Host id.
+  string host_id = 1;
+  // Task id.
+  string task_id = 2;
+  // Peer id.
+  string peer_id = 3;
+
+  oneof response {
+    DownloadPersistentCacheTaskStartedResponse download_persistent_cache_task_started_response = 4;
+    DownloadPieceFinishedResponse download_piece_finished_response = 5;
+  }
+}
+
+// UploadPersistentCacheTaskRequest represents request of UploadPersistentCacheTask.
+message UploadPersistentCacheTaskRequest {
+  // content_for_calculating_task_id is the content used to calculate the task id.
+  // If content_for_calculating_task_id is set, use its value to calculate the task ID.
+  // Otherwise, calculate the task ID based on the file content, tag and application by blake3 algorithm`.
+  optional string content_for_calculating_task_id = 1;
+  // Upload file path of persistent cache task.
+  string path = 2;
+  // Replica count of the persistent persistent cache task.
+  uint64 persistent_replica_count = 3;
+  // Tag is used to distinguish different persistent cache tasks.
+  optional string tag = 4;
+  // Application of the persistent cache task.
+  optional string application = 5;
+  // Piece length of the persistent cache task, the value needs to be greater than or equal to 4194304(4MiB).
+  optional uint64 piece_length = 6;
+  // TTL of the persistent cache task.
+  google.protobuf.Duration ttl = 7;
+  // Download timeout.
+  optional google.protobuf.Duration timeout = 8;
+  // Remote IP represents the IP address of the client initiating the upload request.
+  optional string remote_ip = 9;
+}
+
+// UpdatePersistentCacheTaskRequest represents request of UpdatePersistentCacheTask.
+message UpdatePersistentCacheTaskRequest {
+  // Task id.
+  string task_id = 1;
+  // Persistent represents whether the persistent cache peer is persistent.
+  // If the persistent cache peer is persistent, the persistent cache peer will
+  // not be deleted when dfdaemon runs garbage collection. It only be deleted
+  // when the task is deleted by the user.
+  bool persistent = 2;
+  // Remote IP represents the IP address of the client initiating the list request.
+  optional string remote_ip = 3;
+}
+
+// StatPersistentCacheTaskRequest represents request of StatPersistentCacheTask.
+message StatPersistentCacheTaskRequest {
+  // Task id.
+  string task_id = 1;
+  // Remote IP represents the IP address of the client initiating the stat request.
+  optional string remote_ip = 2;
+}
+
+// StatLocalPersistentCacheTaskRequest represents request of StatLocalPersistentCacheTask.
+message StatLocalPersistentCacheTaskRequest {
+  // Task id.
+  string task_id = 1;
+  // Remote IP represents the IP address of the client initiating the stat request.
+  optional string remote_ip = 2;
+}
+
+// StatLocalPersistentTaskResponse represents response of StatLocalPersistentTask.
+message StatLocalPersistentCacheTaskResponse {
+  // Task id.
+  string task_id = 1;
+  // Persistent represents whether the persistent cache task is persistent.
+  // If the persistent cache task is persistent, the persistent cache peer will
+  // not be deleted when dfdamon runs garbage collection.
+  bool persistent = 2;
+  // TTL of the persistent task.
+  google.protobuf.Duration ttl = 3;
+  // Task piece length.
+  optional uint64 piece_length = 4;
+  // Task content length.
+  optional uint64 content_length = 5;
+  // Uploading count is the count of the persistent cache task being uploaded by other peers.
+  uint64 uploading_count = 6;
+  // Uploaded count is the count of the persistent cache task has been uploaded by other peers.
+  uint64 uploaded_count = 7;
+  // Task create time.
+  google.protobuf.Timestamp created_at = 8;
+  // Task update time.
+  google.protobuf.Timestamp updated_at = 9;
+  // Task fail time.
+  optional google.protobuf.Timestamp failed_at = 10;
+  // Task finish time.
+  optional google.protobuf.Timestamp finished_at = 11;
+}
+
+// ListLocalPersistentCacheTasksRequest represents request of ListLocalPersistentCacheTasks.
+message ListLocalPersistentCacheTasksRequest {
+  // Remote IP represents the IP address of the client initiating the list request.
+  optional string remote_ip = 1;
+}
+
+// ListLocalPersistentTasksResponse represents response of ListLocalPersistentTasks.
+message ListLocalPersistentCacheTasksResponse {
+  // Task ids of the local tasks.
+  repeated StatLocalPersistentCacheTaskResponse tasks = 1;
+}
+
+// DeletePersistentCacheTaskRequest represents request of DeletePersistentCacheTask.
+message DeletePersistentCacheTaskRequest {
+  // Task id.
+  string task_id = 1;
+  // Remote IP represents the IP address of the client initiating the delete request.
+  optional string remote_ip = 2;
+}
+
+// SyncPersistentCachePiecesRequest represents request of SyncPersistentCachePieces.
+message SyncPersistentCachePiecesRequest {
+  // Host id.
+  string host_id = 1;
+  // Task id.
+  string task_id = 2;
+  // Interested piece numbers.
+  repeated uint32 interested_piece_numbers = 3;
+}
+
+// SyncPersistentCachePiecesResponse represents response of SyncPersistentCachePieces.
+message SyncPersistentCachePiecesResponse {
+  // Exist piece number.
+  uint32 number = 1;
+  // Piece offset.
+  uint64 offset = 2;
+  // Piece length.
+  uint64 length = 3;
+  // IP is used to indicate the IP address of the peer. If protocol is rdma,
+  // the IP is used to exchange the queue pair endpoint of IBVerbs.
+  string ip = 4;
+  // TCP port is used to indicate the tcp server port of the peer.
+  optional int32 tcp_port = 5;
+  // QUIC port is used to indicate the quic server port of the peer.
+  optional int32 quic_port = 6;
+}
+
+// SyncHostRequest represents request of SyncHost.
+message SyncHostRequest {
+  // Host id.
+  string host_id = 1;
+  // Peer id.
+  string peer_id = 2;
+}
+
+// IBVerbsQueuePairEndpoint represents queue pair endpoint of IBVerbs.
+message IBVerbsQueuePairEndpoint {
+  // Number of the queue pair.
+  uint32 num = 1;
+  // Local identifier of the context.
+  uint32 lid = 2;
+  // Global identifier of the context.
+  bytes gid = 3;
+}
+
+// DfdaemonUpload represents upload service of dfdaemon.
+service DfdaemonUpload {
+  // DownloadTask downloads task from p2p network.
+  rpc DownloadTask(DownloadTaskRequest) returns (stream DownloadTaskResponse);
+
+  // StatTask stats task information.
+  rpc StatTask(StatTaskRequest) returns (common.v2.Task);
+
+  // StatLocalTask stats local task information from peer.
+  rpc StatLocalTask(StatLocalTaskRequest) returns (StatLocalTaskResponse);
+
+  // ListTaskEntries lists task entries for downloading directory.
+  rpc ListTaskEntries(ListTaskEntriesRequest) returns (ListTaskEntriesResponse);
+
+  // DeleteTask deletes task from p2p network.
+  rpc DeleteTask(DeleteTaskRequest) returns (google.protobuf.Empty);
+
+  // DeleteImage deletes the tasks of the image in the peer, except the tasks still
+  // referenced by other images.
+  rpc DeleteImage(DeleteImageRequest) returns (DeleteImageResponse);
+
+  // SyncPieces syncs piece metadatas from remote peer.
+  rpc SyncPieces(SyncPiecesRequest) returns (stream SyncPiecesResponse);
+
+  // DownloadCacheTask downloads cache task from p2p network.
+  rpc DownloadCacheTask(DownloadCacheTaskRequest) returns (stream DownloadCacheTaskResponse);
+
+  // StatCacheTask stats cache task information.
+  rpc StatCacheTask(StatCacheTaskRequest) returns (common.v2.CacheTask);
+
+  // DeleteCacheTask deletes cache task from p2p network.
+  rpc DeleteCacheTask(DeleteCacheTaskRequest) returns (google.protobuf.Empty);
+
+  // SyncCachePieces syncs cache piece metadatas from remote peer.
+  rpc SyncCachePieces(SyncCachePiecesRequest) returns (stream SyncCachePiecesResponse);
+
+  // DownloadCachePiece downloads cache piece from the remote peer.
+  rpc DownloadCachePiece(DownloadCachePieceRequest) returns (DownloadCachePieceResponse);
+
+  // DownloadPersistentTask downloads persistent task from p2p network.
+  rpc DownloadPersistentTask(DownloadPersistentTaskRequest) returns (stream DownloadPersistentTaskResponse);
+
+  // SyncPersistentPieces syncs persistent pieces from remote peer.
+  rpc SyncPersistentPieces(SyncPersistentPiecesRequest) returns (stream SyncPersistentPiecesResponse);
+
+  // UpdatePersistentTask updates metadate of thr persistent task in p2p network.
+  rpc UpdatePersistentTask(UpdatePersistentTaskRequest) returns (google.protobuf.Empty);
+
+  // StatPersistentTask stats persistent task information.
+  rpc StatPersistentTask(StatPersistentTaskRequest) returns (common.v2.PersistentTask);
+
+  // DeletePersistentTask deletes persistent task from p2p network.
+  rpc DeletePersistentTask(DeletePersistentTaskRequest) returns (google.protobuf.Empty);
+
+  // DownloadPersistentCacheTask downloads persistent cache task from p2p network.
+  rpc DownloadPersistentCacheTask(DownloadPersistentCacheTaskRequest) returns (stream DownloadPersistentCacheTaskResponse);
+
+  // UpdatePersistentCacheTask updates metadate of thr persistent cache task in p2p network.
+  rpc UpdatePersistentCacheTask(UpdatePersistentCacheTaskRequest) returns (google.protobuf.Empty);
+
+  // StatPersistentCacheTask stats persistent cache task information.
+  rpc StatPersistentCacheTask(StatPersistentCacheTaskRequest) returns (common.v2.PersistentCacheTask);
+
+  // DeletePersistentCacheTask deletes persistent cache task from p2p network.
+  rpc DeletePersistentCacheTask(DeletePersistentCacheTaskRequest) returns (google.protobuf.Empty);
+
+  // SyncPersistentCachePieces syncs persistent cache pieces from remote peer.
+  rpc SyncPersistentCachePieces(SyncPersistentCachePiecesRequest) returns (stream SyncPersistentCachePiecesResponse);
+
+  // SyncHost sync host info from parents.
+  rpc SyncHost(SyncHostRequest) returns (stream common.v2.Host);
+}
+
+// DfdaemonDownload represents download service of dfdaemon.
+service DfdaemonDownload {
+  // DownloadTask downloads task from p2p network.
+  rpc DownloadTask(DownloadTaskRequest) returns (stream DownloadTaskResponse);
+
+  // StatTask stats task information.
+  rpc StatTask(StatTaskRequest) returns (common.v2.Task);
+
+  // StatLocalTask stats local task information from peer.
+  rpc StatLocalTask(StatLocalTaskRequest) returns (StatLocalTaskResponse);
+
+  // ListLocalTasks lists local tasks from peer.
+  rpc ListLocalTasks(ListLocalTasksRequest) returns (ListLocalTasksResponse);
+
+  // ListTaskEntries lists task entries for downloading directory.
+  rpc ListTaskEntries(ListTaskEntriesRequest) returns (ListTaskEntriesResponse);
+
+  // DeleteTask deletes task from p2p network.
+  rpc DeleteTask(DeleteTaskRequest) returns (google.protobuf.Empty);
+
+  // DeleteLocalTask deletes local task from peer.
+  rpc DeleteLocalTask(DeleteLocalTaskRequest) returns (google.protobuf.Empty);
+
+  // DeleteImage deletes the tasks of the image in the peer, except the tasks still
+  // referenced by other images.
+  rpc DeleteImage(DeleteImageRequest) returns (DeleteImageResponse);
+
+  // DeleteHost releases host in scheduler.
+  rpc DeleteHost(google.protobuf.Empty) returns (google.protobuf.Empty);
+
+  // DownloadCacheTask downloads cache task from p2p network.
+  rpc DownloadCacheTask(DownloadCacheTaskRequest) returns (stream DownloadCacheTaskResponse);
+
+  // StatCacheTask stats cache task information.
+  rpc StatCacheTask(StatCacheTaskRequest) returns (common.v2.CacheTask);
+
+  // DeleteCacheTask deletes cache task from p2p network.
+  rpc DeleteCacheTask(DeleteCacheTaskRequest) returns (google.protobuf.Empty);
+
+  // DownloadPersistentTask downloads persistent task from p2p network.
+  rpc DownloadPersistentTask(DownloadPersistentTaskRequest) returns (stream DownloadPersistentTaskResponse);
+
+  // UploadPersistentTask uploads persistent task to p2p network.
+  rpc UploadPersistentTask(UploadPersistentTaskRequest) returns (common.v2.PersistentTask);
+
+  // StatPersistentTask stats persistent task information.
+  rpc StatPersistentTask(StatPersistentTaskRequest) returns (common.v2.PersistentTask);
+
+  // StatLocalPersistentTask stats local persistent task information from peer.
+  rpc StatLocalPersistentTask(StatLocalPersistentTaskRequest) returns (StatLocalPersistentTaskResponse);
+
+  // ListLocalPersistentTasks lists local persistent tasks from peer.
+  rpc ListLocalPersistentTasks(ListLocalPersistentTasksRequest) returns (ListLocalPersistentTasksResponse);
+
+  // DownloadPersistentCacheTask downloads persistent cache task from p2p network.
+  rpc DownloadPersistentCacheTask(DownloadPersistentCacheTaskRequest) returns (stream DownloadPersistentCacheTaskResponse);
+
+  // UploadPersistentCacheTask uploads persistent cache task to p2p network.
+  rpc UploadPersistentCacheTask(UploadPersistentCacheTaskRequest) returns (common.v2.PersistentCacheTask);
+
+  // StatPersistentCacheTask stats persistent cache task information.
+  rpc StatPersistentCacheTask(StatPersistentCacheTaskRequest) returns (common.v2.PersistentCacheTask);
+
+  // StatLocalPersistentCacheTask stats local persistent cache task information from peer.
+  rpc StatLocalPersistentCacheTask(StatLocalPersistentCacheTaskRequest) returns (StatLocalPersistentCacheTaskResponse);
+
+  // ListLocalPersistentCacheTasks lists local persistent cache tasks from peer.
+  rpc ListLocalPersistentCacheTasks(ListLocalPersistentCacheTasksRequest) returns (ListLocalPersistentCacheTasksResponse);
+}
