@@ -16,7 +16,7 @@ cmake_minimum_required(VERSION 3.24)
 
 project(
   dragonfly-client-request
-  VERSION 1.15.0
+  VERSION 1.16.0
   DESCRIPTION "Dragonfly client request SDK for C++"
   HOMEPAGE_URL "https://github.com/dragonflyoss/dragonfly-sdk"
   LANGUAGES CXX)

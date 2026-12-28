@@ -19,9 +19,9 @@ include(FetchContent)
 
 # Keep the version in step with d7y.io/api in the Go client and dragonfly-api
 # in the Rust client.
-set(DRAGONFLY_API_VERSION "2.3.10")
+set(DRAGONFLY_API_VERSION "2.3.18")
 set(DRAGONFLY_API_SHA256
-    "439484e0769c46bec2874e7fb93353bf60d3707ac5e4248203abb68f156d004c")
+    "08d92e977bc9fd469de96c421ee6d62682f785db6ae66095d27a468f21330533")
 
 FetchContent_Declare(
   dragonfly_api
