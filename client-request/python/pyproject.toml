@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dfget-python"
+dynamic = ["version"]
+description = "Python SDK for Dragonfly dfget: P2P-accelerated downloads for AI developers (HTTP, HuggingFace, ModelScope)."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "Apache-2.0"
+authors = [{ name = "The Dragonfly Authors" }]
+keywords = ["dragonfly", "dfget", "p2p", "download", "huggingface", "modelscope"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: System :: Distributed Computing",
+]
+dependencies = [
+    "grpcio>=1.60.0",
+    "protobuf>=4.25.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "grpcio-tools>=1.60.0",
+    "pytest>=7.0",
+]
+# Enables DownloadError.backend_status_code / backend_message for backend
+# failures reported through errordetails.v2.Backend.
+backend = [
+    "grpcio-status>=1.60.0",
+]
+
+[project.urls]
+Homepage = "https://d7y.io"
+Documentation = "https://d7y.io/docs/next/reference/commands/client/dfget/"
+Repository = "https://github.com/Sherine724/dfget-python"
+
+[tool.setuptools.dynamic]
+version = { attr = "dfget.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
